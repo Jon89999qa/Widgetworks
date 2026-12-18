@@ -1,0 +1,47 @@
+
+name: Build Widgetworks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project Widgetworks.xcodeproj \
+            -scheme Widgetworks \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Widgetworks.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Package IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/Widgetworks.xcarchive/Products/Applications/Widgetworks.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry Widgetworks-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Widgetworks-unsigned-IPA
+          path: build/ipa/Widgetworks-unsigned.ipa
